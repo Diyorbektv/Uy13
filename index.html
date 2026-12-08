@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>UY-13 PRO MAX: Battle Royale 3D</title>
+    <style>
+        * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+        body { margin: 0; overflow: hidden; background: #050811; font-family: 'Segoe UI', Roboto, sans-serif; touch-action: none; }
+        
+        /* Лобби ва Скинлар Дўкони */
+        #lobby { position: absolute; inset: 0; background: radial-gradient(circle at center, #1e293b 0%, #050811 100%); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 100; color: #fff; text-align: center; padding: 15px; }
+        #lobby h1 { font-size: 38px; margin: 0; letter-spacing: 3px; color: #38bdf8; text-shadow: 0 0 20px rgba(56,189,248,0.6); }
+        #lobby p { color: #94a3b8; margin: 6px 0 15px; font-size: 13px; }
+        #coin-box { background: rgba(245, 158, 11, 0.2); border: 1px solid #f59e0b; color: #fcd34d; padding: 6px 16px; border-radius: 20px; font-weight: bold; font-size: 14px; margin-bottom: 15px; }
+        #skins-panel { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; justify-content: center; }
+        .skin-card { background: rgba(15, 23, 42, 0.85); border: 2px solid #475569; border-radius: 8px; padding: 8px 14px; font-size: 12px; color: #cbd5e1; cursor: pointer; }
+        .skin-card.selected { border-color: #38bdf8; color: #fff; background: rgba(56, 189, 248, 0.25); }
+        .btn-start { background: linear-gradient(135deg, #f59e0b, #d97706); border: none; padding: 15px 45px; font-size: 19px; font-weight: bold; color: #fff; border-radius: 8px; box-shadow: 0 4px 15px rgba(245,158,11,0.4); cursor: pointer; }
+        .btn-start:disabled { background: #475569; box-shadow: none; }
+
+        /* Ўйин UI */
+        #hud { position: absolute; inset: 0; pointer-events: none; display: none; }
+        #top-bar { position: absolute; top: 10px; left: 12px; display: flex; gap: 12px; background: rgba(15, 23, 42, 0.78); padding: 7px 14px; border-radius: 8px; border-left: 4px solid #38bdf8; color: #fff; font-weight: bold; font-size: 13px; }
+        .stat-val { color: #38bdf8; }
+        #minimap { position: absolute; top: 10px; right: 12px; width: 110px; height: 110px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.65); background: rgba(5, 15, 10, 0.82); }
+
+        /* Kill Feed ва Эффектлар */
+        #kill-feed { position: absolute; top: 48px; left: 12px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: bold; }
+        .kf-item { background: rgba(15, 23, 42, 0.75); color: #fcd34d; padding: 4px 10px; border-radius: 4px; border-left: 3px solid #ef4444; animation: fadeOut 3.5s forwards; }
+        @keyframes fadeOut { 0% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
+        #combo-banner { position: absolute; top: 22%; left: 50%; transform: translate(-50%, -50%); font-size: 26px; font-weight: 900; color: #f59e0b; text-shadow: 0 0 15px #000; display: none; letter-spacing: 2px; }
+        #damage-vignette { position: absolute; inset: 0; box-shadow: inset 0 0 60px rgba(220, 38, 38, 0.85); pointer-events: none; opacity: 0; transition: opacity 0.2s; }
+
+        /* Прицел ва Hitmarker */
+        #crosshair { position: absolute; top: 50%; left: 50%; width: 22px; height: 22px; transform: translate(-50%, -50%); }
+        #crosshair::before, #crosshair::after { content: ''; position: absolute; background: #00ff66; }
+        #crosshair::before { top: 10px; left: 0; width: 22px; height: 2px; }
+        #crosshair::after { left: 10px; top: 0; width: 2px; height: 22px; }
+        #hitmarker { position: absolute; top: 50%; left: 50%; width: 26px; height: 26px; transform: translate(-50%, -50%) rotate(45deg); display: none; }
+        #hitmarker::before, #hitmarker::after { content: ''; position: absolute; background: #ef4444; }
+        #hitmarker::before { top: 12px; left: 0; width: 26px; height: 2px; }
+        #hitmarker::after { left: 12px; top: 0; width: 2px; height: 26px; }
+        #sniper-scope { position: absolute; inset: 0; background: radial-gradient(circle, transparent 26%, #000 31%); display: none; }
+
+        /* Жойстик */
+        #joy-zone { position: absolute; bottom: 22px; left: 22px; width: 125px; height: 125px; background: rgba(255,255,255,0.1); border: 2px solid rgba(255,255,255,0.25); border-radius: 50%; pointer-events: auto; }
+        #joy-stick { position: absolute; top: 37px; left: 37px; width: 50px; height: 50px; background: rgba(56, 189, 248, 0.8); border-radius: 50%; }
+
+        /* Тугмалар */
+        .act-btn { position: absolute; border-radius: 50%; background: rgba(15, 23, 42, 0.78); border: 2px solid rgba(255,255,255,0.4); color: #fff; font-weight: bold; display: flex; align-items: center; justify-content: center; pointer-events: auto; font-size: 11px; }
+        .act-btn:active { transform: scale(0.92); background: rgba(56, 189, 248, 0.6); }
+        #btn-fire { bottom: 30px; right: 30px; width: 82px; height: 82px; background: rgba(220, 38, 38, 0.82); border-color: #fca5a5; font-size: 15px; }
+        #btn-zoom { bottom: 125px; right: 30px; width: 50px; height: 50px; }
+        #btn-jump { bottom: 115px; right: 98px; width: 50px; height: 50px; }
+        #btn-reload { bottom: 35px; right: 128px; width: 50px; height: 50px; }
+        #btn-grn { bottom: 35px; right: 190px; width: 50px; height: 50px; border-color: #f59e0b; color: #fcd34d; }
+        #btn-tpp { top: 10px; right: 132px; width: 52px; height: 36px; border-radius: 8px; background: rgba(15, 23, 42, 0.8); }
+        #btn-sound { top: 10px; right: 190px; width: 38px; height: 36px; border-radius: 8px; font-size: 15px; }
+        #btn-car { top: 130px; right: 15px; width: 95px; height: 36px; border-radius: 8px; background: #0284c7; display: none; }
+        #btn-drop { top: 45%; left: 50%; transform: translate(-50%, -50%); width: 170px; height: 48px; border-radius: 10px; background: #f59e0b; font-size: 15px; border-color: #fff; display: none; }
+
+        /* Қуроллар панели */
+        #weapons-bar { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; pointer-events: auto; }
+        .w-slot { background: rgba(15, 23, 42, 0.82); border: 1px solid #475569; color: #cbd5e1; padding: 5px 10px; border-radius: 6px; font-size: 11px; font-weight: bold; }
+        .w-slot.active { border-color: #f59e0b; color: #fff; background: rgba(245, 158, 11, 0.35); }
+        #ammo-info { position: absolute; bottom: 48px; left: 50%; transform: translateX(-50%); color: #fff; font-size: 13px; font-weight: bold; text-shadow: 1px 1px 2px #000; }
+        #zone-alert { position: absolute; top: 52px; left: 50%; transform: translateX(-50%); color: #38bdf8; font-weight: bold; font-size: 13px; display: none; text-shadow: 1px 1px 2px #000; }
+    </style>
+</head>
+<body>
+
+<div id="lobby">
+    <h1>UY-13 PRO MAX</h1>
+    <p>Samoletdan sakrash • Airdrop • TPP/FPP • Ochiq binolar • Skinlar</p>
+    <div id="coin-box">🪙 TANGA: <span id="coin-val">0</span></div>
+    <div id="skins-panel">
+        <div class="skin-card selected" onclick="selectSkin(0, 0)">Standart (Bepul)</div>
+        <div class="skin-card" onclick="selectSkin(1, 50)">Oltin Qoplama (50 🪙)</div>
+        <div class="skin-card" onclick="selectSkin(2, 100)">Neon Ko'k (100 🪙)</div>
+        <div class="skin-card" onclick="selectSkin(3, 150)">Qizil Ajdar (150 🪙)</div>
+    </div>
+    <button id="btn-start" class="btn-start" disabled>3D MODELLAR YUKLANMOQDA...</button>
+</div>
+
+<div id="hud">
+    <div id="damage-vignette"></div>
+    <div id="top-bar">
+        <div>JON: <span id="hp-val" class="stat-val">100</span></div>
+        <div>ZIRH: <span id="armor-val" class="stat-val">50</span></div>
+        <div>DUSHMAN: <span id="enemy-val" class="stat-val">15</span></div>
+        <div>KILL: <span id="kill-val" class="stat-val">0</span></div>
+    </div>
+    <div id="kill-feed"></div>
+    <div id="combo-banner">DOUBLE KILL!</div>
+    <div id="zone-alert">⚠️ ZONA TASHQARISIDASIZ!</div>
+    <canvas id="minimap" width="110" height="110"></canvas>
+    <div id="crosshair"></div>
+    <div id="hitmarker"></div>
+    <div id="sniper-scope"></div>
+
+    <div id="joy-zone"><div id="joy-stick"></div></div>
+
+    <div id="ammo-info">O'Q: <span id="ammo-cur">30</span> / <span id="ammo-max">150</span> | GRN: <span id="grn-cnt">3</span></div>
+    <div id="weapons-bar">
+        <div class="w-slot active" onclick="selectWeapon(0)">1. AK-47</div>
+        <div class="w-slot" onclick="selectWeapon(1)">2. DROBOVIK</div>
+        <div class="w-slot" onclick="selectWeapon(2)">3. SNAYPER</div>
+        <div id="slot-mg" class="w-slot" style="display:none; border-color:#ef4444; color:#fca5a5;" onclick="selectWeapon(3)">4. M249 (AIRDROP)</div>
+    </div>
+
+    <div id="btn-fire" class="act-btn">OTISH</div>
+    <div id="btn-zoom" class="act-btn">ZOOM</div>
+    <div id="btn-jump" class="act-btn">SAKRA</div>
+    <div id="btn-reload" class="act-btn">QAYTA</div>
+    <div id="btn-grn" class="act-btn">GRN</div>
+    <div id="btn-tpp" class="act-btn">TPP/FPP</div>
+    <div id="btn-sound" class="act-btn">🔊</div>
+    <div id="btn-car" class="act-btn">MASHINA</div>
+    <div id="btn-drop" class="act-btn">🪂 SAKRASH</div>
+</div>
+
+<script src="three.min.js"></script>
+<script src="GLTFLoader.js"></script>
+<script>
+    // 1. Тангалар ва Скинлар тизими (LocalStorage)
+    let coins = parseInt(localStorage.getItem('uy13_coins') || '100');
+    let unlockedSkins = JSON.parse(localStorage.getItem('uy13_skins') || '[0]');
+    let activeSkin = 0;
+    const skinColors = [0x1e293b, 0xf59e0b, 0x0ea5e9, 0xdc2626];
+
+    function updateLobbyUI() {
+        document.getElementById('coin-val').innerText = coins;
+        document.querySelectorAll('.skin-card').forEach((card, idx) => {
+            card.classList.toggle('selected', idx === activeSkin);
+            if (unlockedSkins.includes(idx) && idx > 0) {
+                card.innerText = card.innerText.split(' (')[0] + " (Ochiq)";
+            }
+        });
+    }
+    updateLobbyUI();
+
+    function selectSkin(idx, cost) {
+        if (unlockedSkins.includes(idx)) {
+            activeSkin = idx;
+        } else if (coins >= cost) {
+            coins -= cost;
+            unlockedSkins.push(idx);
+            activeSkin = idx;
+            localStorage.setItem('uy13_coins', coins);
+            localStorage.setItem('uy13_skins', JSON.stringify(unlockedSkins));
+        } else {
+            alert("Tanga yetarli emas! Dushmanlarni yengib tanga yig'ing.");
+        }
+        updateLobbyUI();
+    }
+
+    // 2. Реал Овоз Тизими (Порох, Затвор, Портлаш)
+    let soundOn = true;
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    function createNoiseBuffer() {
+        const bufferSize = audioCtx.sampleRate * 0.5;
+        const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+        return buffer;
+    }
+    const noiseBuffer = createNoiseBuffer();
+
+    function playSound(type) {
+        if (!soundOn) return;
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const now = audioCtx.currentTime;
+        if (type === 'shoot' || type === 'sniper' || type === 'shotgun') {
+            const noise = audioCtx.createBufferSource();
+            noise.buffer = noiseBuffer;
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(type === 'sniper' ? 900 : (type === 'shotgun' ? 600 : 1200), now);
+            filter.frequency.exponentialRampToValueAtTime(100, now + 0.18);
+            const gain = audioCtx.createGain();
+            gain.gain.setValueAtTime(type === 'sniper' ? 0.55 : 0.35, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + (type === 'sniper' ? 0.35 : 0.16));
+            noise.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
+            noise.start(now); noise.stop(now + 0.35);
+        } else if (type === 'boom') {
+            const noise = audioCtx.createBufferSource();
+            noise.buffer = noiseBuffer;
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = 'lowpass'; filter.frequency.setValueAtTime(300, now);
+            const gain = audioCtx.createGain();
+            gain.gain.setValueAtTime(0.7, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.65);
+            noise.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
+            noise.start(now); noise.stop(now + 0.65);
+        } else if (type === 'reload') {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'triangle'; osc.frequency.setValueAtTime(650, now);
+            gain.gain.setValueAtTime(0.15, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(now); osc.stop(now + 0.08);
+        }
+    }
+
+    document.getElementById('btn-sound').addEventListener('touchstart', () => {
+        soundOn = !soundOn;
+        document.getElementById('btn-sound').innerText = soundOn ? '🔊' : '🔇';
+    });
+
+    // 3. Саҳна, Рендер ва Ёруғлик
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x6ba4d9);
+    scene.fog = new THREE.FogExp2(0x6ba4d9, 0.0065);
+
+    const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 600);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    document.body.appendChild(renderer.domElement);
+
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x3b593f, 0.75));
+    const dirLight = new THREE.DirectionalLight(0xfff5e4, 1.15);
+    dirLight.position.set(70, 140, 70);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 1024; dirLight.shadow.mapSize.height = 1024;
+    scene.add(dirLight);
+
+    // Ер текстураси ва Йўллар
+    const texCanvas = document.createElement('canvas');
+    texCanvas.width = 256; texCanvas.height = 256;
+    const tCtx = texCanvas.getContext('2d');
+    tCtx.fillStyle = '#3a5a40'; tCtx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 1500; i++) {
+        tCtx.fillStyle = Math.random() > 0.5 ? '#344e41' : '#588157';
+        tCtx.fillRect(Math.random() * 256, Math.random() * 256, 3, 3);
+    }
+    const groundTex = new THREE.CanvasTexture(texCanvas);
+    groundTex.wrapS = groundTex.wrapT = THREE.RepeatWrapping; groundTex.repeat.set(65, 65);
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(340, 340), new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.9 }));
+    ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true;
+    scene.add(ground);
+
+    const roadMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.85 });
+    const road1 = new THREE.Mesh(new THREE.PlaneGeometry(12, 340), roadMat);
+    road1.rotation.x = -Math.PI / 2; road1.position.y = 0.03; scene.add(road1);
+    const road2 = new THREE.Mesh(new THREE.PlaneGeometry(340, 12), roadMat);
+    road2.rotation.x = -Math.PI / 2; road2.position.y = 0.03; scene.add(road2);
+
+    // 4. Ичига кириш мумкин бўлган Очиқ Бинолар (Эшик ва Деразалар билан)
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.8 });
+    const roofMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 });
+    function createEnterableHouse(x, z) {
+        const house = new THREE.Group();
+        const h = 4.5, w = 10, d = 10;
+        // Орқа девор
+        const back = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.5), wallMat);
+        back.position.set(0, h / 2, -d / 2); back.castShadow = true; back.receiveShadow = true;
+        // Чап девор (деразали)
+        const left1 = new THREE.Mesh(new THREE.BoxGeometry(0.5, h, 3.5), wallMat);
+        left1.position.set(-w / 2, h / 2, -3.25);
+        const left2 = new THREE.Mesh(new THREE.BoxGeometry(0.5, h, 3.5), wallMat);
+        left2.position.set(-w / 2, h / 2, 3.25);
+        const leftLow = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.3, 3), wallMat);
+        leftLow.position.set(-w / 2, 0.65, 0);
+        // Ўнг девор
+        const right = new THREE.Mesh(new THREE.BoxGeometry(0.5, h, d), wallMat);
+        right.position.set(w / 2, h / 2, 0);
+        // Олд девор (кенг эшикли)
+        const frontL = new THREE.Mesh(new THREE.BoxGeometry(3.5, h, 0.5), wallMat);
+        frontL.position.set(-3.25, h / 2, d / 2);
+        const frontR = new THREE.Mesh(new THREE.BoxGeometry(3.5, h, 0.5), wallMat);
+        frontR.position.set(3.25, h / 2, d / 2);
+        // Том
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.8, 0.4, d + 0.8), roofMat);
+        roof.position.set(0, h + 0.2, 0); roof.castShadow = true;
+
+        house.add(back, left1, left2, leftLow, right, frontL, frontR, roof);
+        house.position.set(x, 0, z);
+        scene.add(house);
+    }
+
+    const houseCoords = [[-25, -25], [30, -30], [-35, 35], [40, 28], [-65, -15], [65, 15], [0, -65], [0, 65]];
+    houseCoords.forEach(c => createEnterableHouse(c[0], c[1]));
+
+    // Дарахтлар
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4033 });
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x2d6a4f });
+    for (let i = 0; i < 50; i++) {
+        const tx = (Math.random() - 0.5) * 280, tz = (Math.random() - 0.5) * 280;
+        if (Math.abs(tx) < 10 || Math.abs(tz) < 10) continue;
+        const tree = new THREE.Group();
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.45, 3), trunkMat);
+        trunk.position.y = 1.5; trunk.castShadow = true;
+        const leaves = new THREE.Mesh(new THREE.ConeGeometry(2.2, 5, 7), leafMat);
+        leaves.position.y = 4.5; leaves.castShadow = true;
+        tree.add(trunk, leaves); tree.position.set(tx, 0, tz);
+        scene.add(tree);
+    }
+
+    // 5. Самолёт ва Airdrop (Ҳаво юки)
+    const planeGroup = new THREE.Group();
+    const pBody = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.2, 16, 12), new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.6 }));
+    pBody.rotation.x = Math.PI / 2;
+    const pWing = new THREE.Mesh(new THREE.BoxGeometry(22, 0.3, 3.5), new THREE.MeshStandardMaterial({ color: 0x334155 }));
+    const pTail = new THREE.Mesh(new THREE.BoxGeometry(6, 0.3, 2), new THREE.MeshStandardMaterial({ color: 0x334155 }));
+    pTail.position.set(0, 1.2, 7);
+    planeGroup.add(pBody, pWing, pTail);
+    planeGroup.position.set(-140, 85, -140);
+    scene.add(planeGroup);
+
+    // Airdrop яшиги
+    let airdropMesh = null, airdropCollected = false;
+    function spawnAirdrop() {
+        airdropMesh = new THREE.Group();
+        const crate = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.2, 2.2), new THREE.MeshStandardMaterial({ color: 0xdc2626 }));
+        const topBlue = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.6, 2.3), new THREE.MeshStandardMaterial({ color: 0x1d4ed8 }));
+        topBlue.position.y = 0.8;
+        const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 45), new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.35 }));
+        beacon.position.y = 22.5;
+        airdropMesh.add(crate, topBlue, beacon);
+        airdropMesh.position.set((Math.random() - 0.5) * 90, 75, (Math.random() - 0.5) * 90);
+        scene.add(airdropMesh);
+        addKillFeed("📦 AIRDROP XARITAGA TUSHMOQDA!");
+    }
+
+    // 6. Лут қутилари (Аптечка ва Броня)
+    let loots = [];
+    for (let i = 0; i < 16; i++) {
+        const isMed = i % 2 === 0;
+        const box = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.5, 0.9), new THREE.MeshStandardMaterial({ color: isMed ? 0x22c55e : 0x3b82f6 }));
+        box.position.set((Math.random() - 0.5) * 200, 0.35, (Math.random() - 0.5) * 200);
+        scene.add(box);
+        loots.push({ mesh: box, type: isMed ? 'med' : 'armor' });
+    }
+
+    // Blue Zone
+    let zoneRadius = 160;
+    const blueZone = new THREE.Mesh(
+        new THREE.CylinderGeometry(1, 1, 60, 64, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.28, side: THREE.DoubleSide })
+    );
+    blueZone.position.y = 30; scene.add(blueZone);
+
+    // 7. 3D Қурол (FPP учун) ва TPP Ўйинчи модели
+    const gunGroup = new THREE.Group();
+    const gunBodyMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.75, roughness: 0.25 });
+    const gReceiver = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.11, 0.5), gunBodyMat);
+    const gBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.45), new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.9 }));
+    gBarrel.rotation.x = Math.PI / 2; gBarrel.position.set(0, 0.03, -0.45);
+    const gStock = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.12, 0.28), new THREE.MeshStandardMaterial({ color: 0x78350f }));
+    gStock.position.set(0, -0.02, 0.35);
+    const gMag = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.22, 0.09), new THREE.MeshStandardMaterial({ color: 0xb45309 }));
+    gMag.position.set(0, -0.14, -0.05); gMag.rotation.x = 0.25;
+    const gScope = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.032, 0.26), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+    gScope.rotation.x = Math.PI / 2; gScope.position.set(0, 0.09, -0.05); gScope.visible = false;
+    const muzzleFlash = new THREE.Mesh(new THREE.SphereGeometry(0.08), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+    muzzleFlash.position.set(0, 0.03, -0.7); muzzleFlash.visible = false;
+
+    gunGroup.add(gReceiver, gBarrel, gStock, gMag, gScope, muzzleFlash);
+    gunGroup.position.set(0.28, -0.22, -0.45);
+    camera.add(gunGroup);
+    scene.add(camera);
+
+    // 8. 3D Моделлар (.GLB) юклаш
+    const loader = new THREE.GLTFLoader();
+    let soldierModel = null, carMesh = null, playerTppMesh = null, mixers = [], enemies = [];
+
+    loader.load('soldier.glb', (gltf) => {
+        soldierModel = gltf;
+        playerTppMesh = cloneSoldier(soldierModel.scene);
+        playerTppMesh.scale.set(1.3, 1.3, 1.3);
+        playerTppMesh.visible = false;
+        scene.add(playerTppMesh);
+        checkModelsReady();
+    }, undefined, () => {
+        soldierModel = { fallback: true };
+        checkModelsReady();
+    });
+
+    loader.load('car.glb', (gltf) => {
+        carMesh = gltf.scene;
+        carMesh.scale.set(1.45, 1.45, 1.45);
+        carMesh.position.set(14, 0, -14);
+        carMesh.traverse(c => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
+        scene.add(carMesh);
+    });
+
+    function checkModelsReady() {
+        const btn = document.getElementById('btn-start');
+        btn.disabled = false; btn.innerText = "JANGNI BOSHLASH";
+    }
+
+    function cloneSoldier(source) {
+        const clone = source.clone();
+        const skinnedMeshes = {};
+        source.traverse(node => { if (node.isSkinnedMesh) skinnedMeshes[node.name] = node; });
+        const cloneBones = {}, cloneSkinnedMeshes = {};
+        clone.traverse(node => {
+            if (node.isBone) cloneBones[node.name] = node;
+            if (node.isSkinnedMesh) cloneSkinnedMeshes[node.name] = node;
+        });
+        for (let name in skinnedMeshes) {
+            const sm = skinnedMeshes[name], skeleton = sm.skeleton, csm = cloneSkinnedMeshes[name];
+            const orderedCloneBones = [];
+            for (let i = 0; i < skeleton.bones.length; ++i) orderedCloneBones.push(cloneBones[skeleton.bones[i].name]);
+            csm.bind(new THREE.Skeleton(orderedCloneBones, skeleton.boneInverses), csm.matrixWorld);
+        }
+        return clone;
+    }
+
+    function spawnEnemies(count) {
+        for (let i = 0; i < count; i++) {
+            let obj, mixer = null;
+            if (soldierModel && !soldierModel.fallback) {
+                obj = cloneSoldier(soldierModel.scene);
+                obj.scale.set(1.3, 1.3, 1.3);
+                obj.traverse(c => { if (c.isMesh) c.castShadow = true; });
+                if (soldierModel.animations.length > 1) {
+                    mixer = new THREE.AnimationMixer(obj);
+                    mixer.clipAction(soldierModel.animations[1]).play();
+                    mixers.push(mixer);
+                }
+            } else {
+                obj = new THREE.Mesh(new THREE.CapsuleGeometry(0.5, 1.2, 4, 8), new THREE.MeshStandardMaterial({ color: 0xdc2626 }));
+                obj.position.y = 1.1;
+            }
+            obj.position.set((Math.random() - 0.5) * 210, 0, (Math.random() - 0.5) * 210);
+            const hitBox = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.3, 1.2), new THREE.MeshBasicMaterial({ visible: false }));
+            hitBox.position.y = 1.15;
+            obj.add(hitBox);
+            scene.add(obj);
+            enemies.push({ mesh: obj, hitBox: hitBox, hp: 100, dead: false, shootTimer: Math.random() * 120 });
+        }
+        document.getElementById('enemy-val').innerText = enemies.length;
+    }
+
+    // 9. Ўйин ҳолати: Самолёт -> Парашют -> Ер
+    let gameState = 'lobby'; // 'plane', 'parachute', 'ground'
+    let playerPos = new THREE.Vector3(-140, 85, -140);
+    let isTPP = false, inCar = false, isZoomed = false;
+    let kills = 0, hp = 100, armor = 50, grenades = 3, lastKillTime = 0, comboCount = 0;
+
+    document.getElementById('btn-start').onclick = () => {
+        gunBodyMat.color.setHex(skinColors[activeSkin]);
+        document.getElementById('lobby').style.display = 'none';
+        document.getElementById('hud').style.display = 'block';
+        document.getElementById('btn-drop').style.display = 'flex';
+        gameState = 'plane';
+        spawnEnemies(15);
+        setTimeout(spawnAirdrop, 18000);
+    };
+
+    document.getElementById('btn-drop').addEventListener('touchstart', () => {
+        if (gameState === 'plane') {
+            gameState = 'parachute';
+            document.getElementById('btn-drop').style.display = 'none';
+            addKillFeed("🪂 PARASHYUT OCHILDI!");
+        }
+    });
+
+    // TPP / FPP алмаштириш
+    document.getElementById('btn-tpp').addEventListener('touchstart', () => {
+        if (inCar) return;
+        isTPP = !isTPP;
+        gunGroup.visible = !isTPP;
+        if (playerTppMesh) playerTppMesh.visible = isTPP;
+    });
+
+    // 10. Қуроллар тизими
+    const weapons = [
+        { name: 'AK-47', dmg: 38, clip: 30, max: 150, cur: 30, zoom: 55, snd: 'shoot' },
+        { name: 'DROBOVIK', dmg: 95, clip: 8, max: 40, cur: 8, zoom: 65, snd: 'shotgun' },
+        { name: 'SNAYPER', dmg: 140, clip: 5, max: 25, cur: 5, zoom: 20, snd: 'sniper' },
+        { name: 'M249 (AIRDROP)', dmg: 55, clip: 100, max: 300, cur: 100, zoom: 50, snd: 'shoot' }
+    ];
+    let curW = 0;
+
+    function selectWeapon(idx) {
+        curW = idx; isZoomed = false;
+        camera.fov = 72; camera.updateProjectionMatrix();
+        document.getElementById('sniper-scope').style.display = 'none';
+        gScope.visible = (idx === 2);
+        document.querySelectorAll('.w-slot').forEach((el, i) => el.classList.toggle('active', i === idx));
+        updateAmmoUI();
+    }
+
+    function updateAmmoUI() {
+        document.getElementById('ammo-cur').innerText = weapons[curW].cur;
+        document.getElementById('ammo-max').innerText = weapons[curW].max;
+        document.getElementById('grn-cnt').innerText = grenades;
+    }
+
+    function addKillFeed(text) {
+        const kf = document.getElementById('kill-feed');
+        const div = document.createElement('div');
+        div.className = 'kf-item'; div.innerText = text;
+        kf.appendChild(div);
+        setTimeout(() => div.remove(), 3500);
+    }
+
+    function triggerCombo() {
+        const now = Date.now();
+        if (now - lastKillTime < 6000) comboCount++; else comboCount = 1;
+        lastKillTime = now;
+        const banner = document.getElementById('combo-banner');
+        banner.innerText = comboCount === 1 ? "KILL! +10 🪙" : (comboCount === 2 ? "DOUBLE KILL! +20 🪙" : "UNSTOPPABLE! +30 🪙");
+        banner.style.display = 'block';
+        setTimeout(() => banner.style.display = 'none', 1500);
+    }
+
+    // 11. Бошқарув (Жойстик + Камера)
+    let moveF = 0, moveR = 0, yaw = 0, pitch = -0.3, velY = 0, isGrounded = true;
+    const joyZone = document.getElementById('joy-zone'), joyStick = document.getElementById('joy-stick');
+    let joyId = null;
+
+    joyZone.addEventListener('touchstart', e => { joyId = e.changedTouches[0].identifier; });
+    joyZone.addEventListener('touchmove', e => {
+        for (let t of e.changedTouches) {
+            if (t.identifier === joyId) {
+                const r = joyZone.getBoundingClientRect();
+                let dx = t.clientX - (r.left + r.width / 2), dy = t.clientY - (r.top + r.height / 2);
+                const d = Math.min(Math.hypot(dx, dy), 42), a = Math.atan2(dy, dx);
+                joyStick.style.transform = `translate(${Math.cos(a)*d}px, ${Math.sin(a)*d}px)`;
+                moveR = (Math.cos(a) * d) / 42; moveF = -(Math.sin(a) * d) / 42;
+            }
+        }
+    });
+    joyZone.addEventListener('touchend', e => {
+        for (let t of e.changedTouches) {
+            if (t.identifier === joyId) { joyId = null; joyStick.style.transform = 'translate(0,0)'; moveF = 0; moveR = 0; }
+        }
+    });
+
+    let lookId = null, lx = 0, ly = 0;
+    window.addEventListener('touchstart', e => {
+        for (let t of e.changedTouches) {
+            if (t.clientX > window.innerWidth * 0.42 && !t.target.classList.contains('act-btn') && !t.target.classList.contains('w-slot')) {
+                lookId = t.identifier; lx = t.clientX; ly = t.clientY;
+            }
+        }
+    });
+    window.addEventListener('touchmove', e => {
+        for (let t of e.changedTouches) {
+            if (t.identifier === lookId) {
+                const sens = isZoomed ? 0.002 : 0.005;
+                yaw -= (t.clientX - lx) * sens;
+                pitch = Math.max(-1.3, Math.min(1.3, pitch - (t.clientY - ly) * sens));
+                lx = t.clientX; ly = t.clientY;
+            }
+        }
+    });
+
+    // ОТИШ
+    const raycaster = new THREE.Raycaster();
+    document.getElementById('btn-fire').addEventListener('touchstart', () => {
+        if (gameState !== 'ground') return;
+        const w = weapons[curW];
+        if (w.cur <= 0) return;
+        w.cur--; updateAmmoUI();
+        playSound(w.snd);
+
+        muzzleFlash.visible = true;
+        gunGroup.position.z = -0.32;
+        setTimeout(() => { muzzleFlash.visible = false; gunGroup.position.z = -0.45; }, 80);
+
+        raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+        const aliveEnemies = enemies.filter(e => !e.dead);
+        const hits = raycaster.intersectObjects(aliveEnemies.map(e => e.hitBox));
+        if (hits.length > 0) {
+            const enemyObj = aliveEnemies.find(e => e.hitBox === hits[0].object);
+            if (enemyObj) {
+                enemyObj.hp -= w.dmg;
+                const hm = document.getElementById('hitmarker');
+                hm.style.display = 'block'; setTimeout(() => hm.style.display = 'none', 120);
+
+                if (enemyObj.hp <= 0 && !enemyObj.dead) {
+                    enemyObj.dead = true;
+                    enemyObj.mesh.rotation.x = -Math.PI / 2;
+                    kills++; coins += 10;
+                    localStorage.setItem('uy13_coins', coins);
+                    document.getElementById('kill-val').innerText = kills;
+                    document.getElementById('enemy-val').innerText = enemies.filter(e => !e.dead).length;
+                    addKillFeed(`Siz [${w.name}] bilan dushmanni yengdingiz!`);
+                    triggerCombo();
+                    setTimeout(() => scene.remove(enemyObj.mesh), 2500);
+                    if (enemies.filter(e => !e.dead).length === 0) {
+                        coins += 50; localStorage.setItem('uy13_coins', coins);
+                        alert("🏆 #1 WINNER WINNER! +50 TANGA MUKOFOT!");
+                        location.reload();
+                    }
+                }
+            }
+        }
+    });
+
+    document.getElementById('btn-zoom').addEventListener('touchstart', () => {
+        isZoomed = !isZoomed;
+        camera.fov = isZoomed ? weapons[curW].zoom : 72;
+        camera.updateProjectionMatrix();
+        document.getElementById('sniper-scope').style.display = (isZoomed && curW === 2) ? 'block' : 'none';
+    });
+
+    document.getElementById('btn-jump').addEventListener('touchstart', () => {
+        if (gameState === 'ground' && isGrounded && !inCar) { velY = 0.23; isGrounded = false; }
+    });
+
+    document.getElementById('btn-reload').addEventListener('touchstart', () => {
+        const w = weapons[curW];
+        const need = w.clip - w.cur;
+        if (need > 0 && w.max > 0) {
+            playSound('reload');
+            const take = Math.min(need, w.max);
+            w.cur += take; w.max -= take; updateAmmoUI();
+        }
+    });
+
+    document.getElementById('btn-grn').addEventListener('touchstart', () => {
+        if (grenades <= 0 || gameState !== 'ground') return;
+        grenades--; updateAmmoUI();
+        const grn = new THREE.Mesh(new THREE.SphereGeometry(0.18), new THREE.MeshStandardMaterial({ color: 0x166534 }));
+        grn.position.copy(playerPos); grn.position.y += 1.5; scene.add(grn);
+        const dir = new THREE.Vector3(0, 0.3, -1).applyEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ')).normalize();
+        let t = 0;
+        const gInt = setInterval(() => {
+            grn.position.addScaledVector(dir, 0.65); grn.position.y -= 0.02 * t; t++;
+            if (t > 35) {
+                clearInterval(gInt); playSound('boom');
+                enemies.forEach(e => {
+                    if (!e.dead && e.mesh.position.distanceTo(grn.position) < 13) {
+                        e.dead = true; e.mesh.rotation.x = -Math.PI / 2;
+                        kills++; coins += 10;
+                        addKillFeed("Siz [GRANATA] bilan dushmanni portlatdingiz!");
+                        setTimeout(() => scene.remove(e.mesh), 2500);
+                    }
+                });
+                localStorage.setItem('uy13_coins', coins);
+                document.getElementById('kill-val').innerText = kills;
+                document.getElementById('enemy-val').innerText = enemies.filter(e => !e.dead).length;
+                scene.remove(grn);
+            }
+        }, 30);
+    });
+
+    document.getElementById('btn-car').addEventListener('touchstart', () => {
+        inCar = !inCar;
+        gunGroup.visible = !inCar && !isTPP;
+        if (playerTppMesh) playerTppMesh.visible = !inCar && isTPP;
+        document.getElementById('btn-car').innerText = inCar ? "TUSHISH" : "MASHINA";
+    });
+
+    // 12. Асосий Ўйин Цикли
+    const mapCtx = document.getElementById('minimap').getContext('2d');
+    const clock = new THREE.Clock();
+
+    function animate() {
+        requestAnimationFrame(animate);
+        const dt = clock.getDelta();
+        mixers.forEach(m => m.update(dt));
+
+        // Самолёт парвози
+        planeGroup.position.x += 0.45; planeGroup.position.z += 0.45;
+
+        if (gameState === 'plane') {
+            playerPos.copy(planeGroup.position);
+            camera.position.set(playerPos.x - 15, playerPos.y + 8, playerPos.z - 15);
+            camera.lookAt(planeGroup.position);
+        } else if (gameState === 'parachute') {
+            playerPos.y -= 0.35;
+            playerPos.x -= Math.sin(yaw) * 0.25;
+            playerPos.z -= Math.cos(yaw) * 0.25;
+            camera.rotation.order = 'YXZ'; camera.rotation.y = yaw; camera.rotation.x = pitch;
+            camera.position.copy(playerPos);
+            if (playerPos.y <= 1.8) {
+                playerPos.y = 1.8; gameState = 'ground'; pitch = 0;
+            }
+        } else if (gameState === 'ground') {
+            camera.rotation.order = 'YXZ'; camera.rotation.y = yaw; camera.rotation.x = pitch;
+            const speed = inCar ? 0.58 : 0.26;
+            playerPos.x -= Math.sin(yaw) * moveF * speed - Math.cos(yaw) * moveR * speed;
+            playerPos.z -= Math.cos(yaw) * moveF * speed + Math.sin(yaw) * moveR * speed;
+
+            if (inCar && carMesh) {
+                carMesh.position.set(playerPos.x, 0, playerPos.z);
+                carMesh.rotation.y = yaw + Math.PI;
+                camera.position.set(playerPos.x, 2.7, playerPos.z);
+            } else {
+                playerPos.y += velY;
+                if (playerPos.y > 1.8) velY -= 0.012;
+                else { playerPos.y = 1.8; velY = 0; isGrounded = true; }
+
+                if (isTPP && playerTppMesh) {
+                    playerTppMesh.position.set(playerPos.x, playerPos.y - 1.8, playerPos.z);
+                    playerTppMesh.rotation.y = yaw + Math.PI;
+                    camera.position.set(playerPos.x + Math.sin(yaw) * 4.2, playerPos.y + 1.1, playerPos.z + Math.cos(yaw) * 4.2);
+                } else {
+                    camera.position.copy(playerPos);
+                }
+            }
+        }
+
+        // Airdrop тушиши ва олиш
+        if (airdropMesh && !airdropCollected) {
+            if (airdropMesh.position.y > 1.1) airdropMesh.position.y -= 0.15;
+            if (Math.hypot(playerPos.x - airdropMesh.position.x, playerPos.z - airdropMesh.position.z) < 3.5 && airdropMesh.position.y <= 2) {
+                airdropCollected = true;
+                scene.remove(airdropMesh);
+                armor = 100; hp = 100;
+                document.getElementById('slot-mg').style.display = 'block';
+                selectWeapon(3);
+                addKillFeed("🔥 AIRDROP OLINDI: M249 PULEMYOT + 100% ZIRH!");
+            }
+        }
+
+        // Машина тугмаси
+        if (carMesh && gameState === 'ground') {
+            const dCar = Math.hypot(playerPos.x - carMesh.position.x, playerPos.z - carMesh.position.z);
+            document.getElementById('btn-car').style.display = (dCar < 6 || inCar) ? 'flex' : 'none';
+        }
+
+        // Лутлар
+        loots.forEach((l, i) => {
+            l.mesh.rotation.y += 0.03;
+            if (Math.hypot(playerPos.x - l.mesh.position.x, playerPos.z - l.mesh.position.z) < 2.2) {
+                if (l.type === 'med' && hp < 100) { hp = Math.min(100, hp + 35); scene.remove(l.mesh); loots.splice(i, 1); }
+                else if (l.type === 'armor' && armor < 100) { armor = Math.min(100, armor + 40); scene.remove(l.mesh); loots.splice(i, 1); }
+            }
+        });
+
+        // Blue Zone
+        if (gameState === 'ground') {
+            if (zoneRadius > 18) zoneRadius -= 0.012;
+            blueZone.scale.set(zoneRadius, 1, zoneRadius);
+            if (Math.hypot(playerPos.x, playerPos.z) > zoneRadius) {
+                document.getElementById('zone-alert').style.display = 'block'; hp -= 0.08;
+            } else {
+                document.getElementById('zone-alert').style.display = 'none';
+            }
+        }
+
+        // Душман AI ва Отиши
+        enemies.forEach(e => {
+            if (e.dead || gameState !== 'ground') return;
+            const dx = playerPos.x - e.mesh.position.x, dz = playerPos.z - e.mesh.position.z;
+            const d = Math.hypot(dx, dz);
+            e.mesh.lookAt(playerPos.x, 0, playerPos.z);
+            if (d > 14) {
+                e.mesh.position.x += (dx / d) * 0.055; e.mesh.position.z += (dz / d) * 0.055;
+            } else {
+                e.shootTimer++;
+                if (e.shootTimer > 95) {
+                    e.shootTimer = 0;
+                    if (armor > 0) armor = Math.max(0, armor - 8); else hp -= 8;
+                    const vig = document.getElementById('damage-vignette');
+                    vig.style.opacity = '1'; setTimeout(() => vig.style.opacity = '0', 200);
+                }
+            }
+        });
+
+        document.getElementById('hp-val').innerText = Math.max(0, Math.floor(hp));
+        document.getElementById('armor-val').innerText = Math.max(0, Math.floor(armor));
+        if (hp <= 0) { alert("O'YIN TUGADI! Qayta urinib ko'ring."); location.reload(); }
+
+        // Minimap
+        mapCtx.clearRect(0, 0, 110, 110);
+        const s = 110 / 340;
+        mapCtx.strokeStyle = '#38bdf8'; mapCtx.beginPath(); mapCtx.arc(55, 55, zoneRadius * s, 0, Math.PI * 2); mapCtx.stroke();
+        if (airdropMesh && !airdropCollected) {
+            mapCtx.fillStyle = '#facc15'; mapCtx.fillRect(55 + airdropMesh.position.x * s - 2.5, 55 + airdropMesh.position.z * s - 2.5, 5, 5);
+        }
+        mapCtx.fillStyle = '#22c55e'; mapCtx.fillRect(55 + playerPos.x * s - 2, 55 + playerPos.z * s - 2, 4, 4);
+        mapCtx.fillStyle = '#ef4444'; enemies.forEach(e => { if (!e.dead) mapCtx.fillRect(55 + e.mesh.position.x * s - 1.5, 55 + e.mesh.position.z * s - 1.5, 3, 3); });
+
+        renderer.render(scene, camera);
+    }
+    animate();
+</script>
+</body>
+</html>
