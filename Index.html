@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>UY-13 PRO MAX 3D</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
+  body { overflow: hidden; background: #000; font-family: sans-serif; color: #fff; }
+  #hud { position: fixed; inset: 0; pointer-events: none; }
+  .top { display: flex; justify-content: space-between; padding: 10px; font-weight: bold; font-size: 14px; text-shadow: 1px 1px 2px #000; }
+  .bar { background: rgba(0,0,0,0.5); padding: 6px 12px; border-radius: 8px; }
+  #crosshair { position: fixed; top: 50%; left: 50%; width: 16px; height: 16px; transform: translate(-50%,-50%); border: 2px solid #0f0; border-radius: 50%; }
+  #joy { position: fixed; bottom: 25px; left: 25px; width: 110px; height: 110px; background: rgba(255,255,255,0.15); border-radius: 50%; pointer-events: auto; touch-action: none; }
+  #stick { position: absolute; top: 35px; left: 35px; width: 40px; height: 40px; background: rgba(255,255,255,0.6); border-radius: 50%; }
+  .btns { position: fixed; bottom: 25px; right: 20px; display: flex; flex-direction: column; gap: 10px; pointer-events: auto; }
+  button { padding: 15px 20px; font-size: 16px; font-weight: bold; border: none; border-radius: 12px; color: #fff; background: rgba(220,38,38,0.85); active: transform: scale(0.95); }
+  #jumpBtn { background: rgba(37,99,235,0.85); padding: 10px; font-size: 14px; }
+  #msg { position: fixed; top: 40%; width: 100%; text-align: center; font-size: 28px; font-weight: bold; color: #fbbf24; text-shadow: 2px 2px 4px #000; }
+  #menu { position: fixed; inset: 0; background: rgba(0,0,0,0.85); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 15px; z-index: 10; pointer-events: auto; }
+  #menu h1 { color: #fbbf24; font-size: 28px; }
+  #startBtn { background: #16a34a; padding: 15px 40px; font-size: 20px; }
+</style>
+</head>
+<body>
+
+<div id="menu">
+  <h1>UY-13 PRO MAX 3D</h1>
+  <p>Barcha dushmanlarni yo'q qiling!</p>
+  <button id="startBtn">O'YINNI BOSHLASH</button>
+</div>
+
+<div id="hud">
+  <div class="top">
+    <div class="bar">❤️ JON: <span id="hp">100</span> | 🛡️ <span id="armor">50</span></div>
+    <div class="bar">💀 DUSHMAN: <span id="enemies">10</span> | 🎯 KILL: <span id="kills">0</span></div>
+  </div>
+  <div id="crosshair"></div>
+  <div id="msg"></div>
+  <div id="joy"><div id="stick"></div></div>
+  <div class="btns">
+    <button id="jumpBtn">SAKRA</button>
+    <button id="fireBtn">🔥 OTISH</button>
+  </div>
+</div>
+
+<script src="https://cloudflare.com"></script>
+<script>
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+scene.fog = new THREE.Fog(0x87ceeb, 20, 120);
+
+const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 200);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 1.2));
+
+// Yer
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(200, 200),
+  new THREE.MeshLambertMaterial({ color: 0x3b7a57 })
+);
+ground.rotation.x = -Math.PI / 2;
+scene.add(ground);
+
+// Binolar (to'siqlar)
+const boxGeo = new THREE.BoxGeometry(6, 8, 6);
+const boxMat = new THREE.MeshLambertMaterial({ color: 0x6b7280 });
+for (let i = 0; i < 18; i++) {
+  const b = new THREE.Mesh(boxGeo, boxMat);
+  b.position.set((Math.random() - 0.5) * 140, 4, (Math.random() - 0.5) * 140);
+  if (b.position.length() > 12) scene.add(b);
+}
+
+// O'yinchi holati
+let hp = 100, armor = 50, kills = 0, playing = false;
+let yaw = 0, pitch = 0, vy = 0, onGround = true;
+camera.position.set(0, 2, 0);
+
+// Dushmanlar
+let enemies = [];
+const enemyGeo = new THREE.BoxGeometry(1.4, 2.8, 1.4);
+const enemyMat = new THREE.MeshLambertMaterial({ color: 0xdc2626 });
+
+function spawnEnemies(count) {
+  enemies.forEach(e => scene.remove(e));
+  enemies = [];
+  for (let i = 0; i < count; i++) {
+    const e = new THREE.Mesh(enemyGeo, enemyMat);
+    e.position.set((Math.random() - 0.5) * 120, 1.4, (Math.random() - 0.5) * 120);
+    if (e.position.length() < 15) e.position.x += 25;
+    e.userData = { hp: 100, cd: Math.random() * 2 };
+    scene.add(e);
+    enemies.push(e);
+  }
+  updateHUD();
+}
+
+function updateHUD() {
+  document.getElementById('hp').textContent = Math.max(0, hp);
+  document.getElementById('armor').textContent = Math.max(0, armor);
+  document.getElementById('enemies').textContent = enemies.length;
+  document.getElementById('kills').textContent = kills;
+}
+
+function showMsg(txt) {
+  const m = document.getElementById('msg');
+  m.textContent = txt;
+  setTimeout(() => { if (m.textContent === txt) m.textContent = ''; }, 1500);
+}
+
+// Joystik (harakat)
+let moveX = 0, moveZ = 0, joyId = null;
+const joy = document.getElementById('joy'), stick = document.getElementById('stick');
+joy.addEventListener('touchstart', e => { joyId = e.changedTouches[0].identifier; });
+joy.addEventListener('touchmove', e => {
+  for (let t of e.changedTouches) {
+    if (t.identifier === joyId) {
+      const r = joy.getBoundingClientRect();
+      let dx = t.clientX - (r.left + 55), dy = t.clientY - (r.top + 55);
+      const dist = Math.min(35, Math.hypot(dx, dy));
+      const ang = Math.atan2(dy, dx);
+      moveX = Math.cos(ang) * (dist / 35);
+      moveZ = Math.sin(ang) * (dist / 35);
+      stick.style.transform = `translate(${moveX*35}px, ${moveZ*35}px)`;
+    }
+  }
+});
+joy.addEventListener('touchend', () => { joyId = null; moveX = 0; moveZ = 0; stick.style.transform = ''; });
+
+// Ekranni surib atrofga qarash
+let lookId = null, lastX = 0, lastY = 0;
+document.addEventListener('touchstart', e => {
+  for (let t of e.changedTouches) {
+    if (t.clientX > innerWidth * 0.35 && lookId === null) {
+      lookId = t.identifier; lastX = t.clientX; lastY = t.clientY;
+    }
+  }
+});
+document.addEventListener('touchmove', e => {
+  for (let t of e.changedTouches) {
+    if (t.identifier === lookId) {
+      yaw -= (t.clientX - lastX) * 0.005;
+      pitch = Math.max(-1.2, Math.min(1.2, pitch - (t.clientY - lastY) * 0.005));
+      lastX = t.clientX; lastY = t.clientY;
+    }
+  }
+});
+document.addEventListener('touchend', e => {
+  for (let t of e.changedTouches) if (t.identifier === lookId) lookId = null;
+});
+
+// Sakrash
+document.getElementById('jumpBtn').addEventListener('touchstart', () => {
+  if (onGround) { vy = 0.25; onGround = false; }
+});
+
+// Otish (Raycast)
+const ray = new THREE.Raycaster();
+document.getElementById('fireBtn').addEventListener('touchstart', () => {
+  if (!playing) return;
+  ray.setFromCamera(new THREE.Vector2(0, 0), camera);
+  const hits = ray.intersectObjects(enemies);
+  if (hits.length > 0) {
+    const target = hits[0].object;
+    target.userData.hp -= 50;
+    target.material = new THREE.MeshLambertMaterial({ color: 0xfacc15 });
+    setTimeout(() => { if(target) target.material = enemyMat; }, 100);
+    if (target.userData.hp <= 0) {
+      scene.remove(target);
+      enemies = enemies.filter(e => e !== target);
+      kills++;
+      showMsg('KILL! +1');
+      if (enemies.length === 0) {
+        playing = false;
+        document.getElementById('menu').style.display = 'flex';
+        document.querySelector('#menu h1').textContent = 'G\'ALABA! 🏆';
+      }
+    }
+    updateHUD();
+  }
+});
+
+// Boshlash
+document.getElementById('startBtn').onclick = () => {
+  hp = 100; armor = 50; kills = 0; playing = true;
+  camera.position.set(0, 2, 0);
+  spawnEnemies(10);
+  document.getElementById('menu').style.display = 'none';
+};
+
+// Asosiy o'yin sikli
+function animate() {
+  requestAnimationFrame(animate);
+  if (playing) {
+    camera.rotation.order = 'YXZ';
+    camera.rotation.y = yaw;
+    camera.rotation.x = pitch;
+
+    const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+    const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+    camera.position.addScaledVector(forward, -moveZ * 0.22);
+    camera.position.addScaledVector(right, moveX * 0.22);
+
+    // Gravitatsiya
+    camera.position.y += vy;
+    if (camera.position.y > 2) vy -= 0.015;
+    else { camera.position.y = 2; vy = 0; onGround = true; }
+
+    // Dushmanlar AI
+    enemies.forEach(e => {
+      const dir = new THREE.Vector3().subVectors(camera.position, e.position);
+      dir.y = 0;
+      const dist = dir.length();
+      if (dist > 6) {
+        dir.normalize();
+        e.position.addScaledVector(dir, 0.06);
+      } else {
+        e.userData.cd -= 0.016;
+        if (e.userData.cd <= 0) {
+          e.userData.cd = 1.5;
+          if (armor > 0) armor -= 10; else hp -= 15;
+          updateHUD();
+          if (hp <= 0) {
+            playing = false;
+            document.getElementById('menu').style.display = 'flex';
+            document.querySelector('#menu h1').textContent = 'YUTQAZDINGIZ 💀';
+          }
+        }
+      }
+    });
+  }
+  renderer.render(scene, camera);
+}
+animate();
+</script>
+</body>
+</html>
